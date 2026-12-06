@@ -1,0 +1,33 @@
+From: PayPal Security Center <alerts@paypa1-verify.xyz>
+Reply-To: support@collector-mail.ru
+To: victim@example.com
+Subject: URGENT: Your PayPal account has been locked - Action Required
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="boundary-phish-01"
+
+--boundary-phish-01
+Content-Type: text/plain; charset="utf-8"
+
+Dear Customer,
+
+We detected unauthorized access and unusual activity on your account.
+Your account will be suspended permanently within 24 hours unless you verify your account immediately.
+
+Please sign in to confirm your identity now:
+http://185.220.101.44/paypal-login/verify
+
+Failure to act now will result in limited access.
+
+PayPal Security Team
+
+--boundary-phish-01
+Content-Type: text/html; charset="utf-8"
+
+<html>
+  <body>
+    <p>Dear Customer,</p>
+    <p>We detected <b>unauthorized access</b> on your account. Please <b>verify your account</b> within 24 hours or your account will be permanently closed.</p>
+    <p>Click here to verify: <a href="http://login.paypa1-verify.xyz/auth">https://www.paypal.com/signin</a></p>
+  </body>
+</html>
+--boundary-phish-01--

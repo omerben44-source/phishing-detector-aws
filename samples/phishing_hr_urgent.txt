@@ -1,0 +1,15 @@
+From: IT Helpdesk <helpdesk@corp-portal.click>
+To: employee@example.com
+Subject: Time Sensitive: Update your password before it expires today
+
+Hi,
+
+Our IT team requires all employees to update your password immediately before access expires today.
+Click the short link below to confirm your credentials:
+
+http://bit.ly/3xResetCorpPass
+
+Attachment: password_policy_update.vbs
+
+Thanks,
+IT Support

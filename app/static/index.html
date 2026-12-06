@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Email Phishing Detector | Cloud Security Analyzer</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">🛡️</div>
+        <div>
+          <h1>Email Phishing Detector</h1>
+          <p class="subtitle">Real-time heuristic threat analysis &amp; centralized scan history</p>
+        </div>
+      </div>
+      <div class="runtime-badges" id="runtime-badges">
+        <span class="pill pill-healthy" id="health-pill">Checking health…</span>
+        <span class="pill pill-meta" id="instance-pill" title="Serving compute instance">Instance: —</span>
+        <span class="pill pill-meta" id="db-pill" title="Active database backend">DB: —</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-grid">
+    <!-- Left Column: Scan Input -->
+    <section class="card input-card">
+      <div class="card-header">
+        <h2>Scan an Email</h2>
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="upload" role="tab" aria-selected="true">Upload File (.eml / .txt)</button>
+          <button class="tab" data-tab="paste" role="tab" aria-selected="false">Paste Raw Email</button>
+        </div>
+      </div>
+
+      <!-- Tab 1: Upload File -->
+      <form id="upload-form" class="tab-panel active" data-panel="upload">
+        <label for="file-input" class="dropzone" id="dropzone">
+          <input type="file" id="file-input" accept=".eml,.txt" hidden />
+          <div class="dropzone-icon" aria-hidden="true">📩</div>
+          <p class="dropzone-title" id="dropzone-title">Drop a <code>.eml</code> or <code>.txt</code> email file here</p>
+          <p class="dropzone-hint">or click to browse (max 2 MB)</p>
+        </label>
+        <div class="actions-row">
+          <button type="submit" class="btn btn-primary" id="upload-btn" disabled>Analyze Email File</button>
+          <button type="button" class="btn btn-ghost" id="clear-file-btn" hidden>Clear</button>
+        </div>
+      </form>
+
+      <!-- Tab 2: Paste Raw Content -->
+      <form id="paste-form" class="tab-panel" data-panel="paste">
+        <div class="form-group">
+          <label for="paste-filename">Label / Filename</label>
+          <input type="text" id="paste-filename" value="pasted_email.txt" maxlength="255" placeholder="e.g., suspicious_invoice.eml" />
+        </div>
+        <div class="form-group">
+          <div class="label-row">
+            <label for="paste-textarea">Raw Email Content (headers + body)</label>
+            <div class="sample-buttons">
+              <button type="button" class="btn-chip" data-sample="phishing">Load Phishing Sample</button>
+              <button type="button" class="btn-chip" data-sample="legit">Load Legitimate Sample</button>
+            </div>
+          </div>
+          <textarea id="paste-textarea" rows="10" placeholder="From: PayPal Security <alerts@paypa1-verify.xyz>&#10;Subject: Urgent: Verify your account&#10;&#10;Click here: http://185.220.101.44/login"></textarea>
+        </div>
+        <div class="actions-row">
+          <button type="submit" class="btn btn-primary" id="paste-btn">Analyze Pasted Email</button>
+          <button type="button" class="btn btn-ghost" id="clear-paste-btn">Clear</button>
+        </div>
+      </form>
+
+      <div id="error-banner" class="alert alert-error" hidden></div>
+    </section>
+
+    <!-- Right Column: Scan Result -->
+    <section class="card result-card">
+      <div class="card-header">
+        <h2>Analysis Result</h2>
+        <span class="meta-tag" id="result-meta">Awaiting scan</span>
+      </div>
+
+      <div id="result-empty" class="empty-state">
+        <p>Upload an email file or paste raw email headers &amp; body to inspect phishing indicators, risk score, and verdict.</p>
+      </div>
+
+      <div id="result-content" hidden>
+        <div class="score-banner" id="score-banner">
+          <div class="score-circle" id="score-circle">
+            <span class="score-value" id="score-value">0</span>
+            <span class="score-max">/100</span>
+          </div>
+          <div class="score-details">
+            <div class="verdict-row">
+              <span class="verdict-badge" id="verdict-badge">LOW RISK</span>
+              <span class="served-tag" id="result-served-by"></span>
+            </div>
+            <p class="summary-text" id="result-summary"></p>
+            <div class="progress-track">
+              <div class="progress-fill" id="progress-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <dl class="email-meta">
+          <div><dt>File / Label</dt><dd id="meta-filename">—</dd></div>
+          <div><dt>From</dt><dd id="meta-sender">—</dd></div>
+          <div><dt>Subject</dt><dd id="meta-subject">—</dd></div>
+        </dl>
+
+        <div class="subsection">
+          <h3>Detected Indicators (<span id="indicator-count">0</span>)</h3>
+          <ul class="indicator-list" id="indicator-list"></ul>
+        </div>
+
+        <div class="two-col-meta">
+          <div class="subsection">
+            <h3>Extracted URLs (<span id="url-count">0</span>)</h3>
+            <ul class="mono-list" id="url-list"></ul>
+          </div>
+          <div class="subsection">
+            <h3>Detected Attachments (<span id="att-count">0</span>)</h3>
+            <ul class="mono-list" id="att-list"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Full-Width Bottom Section: Scan History -->
+    <section class="card history-card">
+      <div class="card-header history-header">
+        <div>
+          <h2>Scan History</h2>
+          <p class="subtitle">Persisted in shared database across all backend instances</p>
+        </div>
+        <div class="stats-bar" id="stats-bar">
+          <div class="stat"><span class="stat-num" id="stat-total">0</span><span class="stat-label">Total</span></div>
+          <div class="stat stat-high"><span class="stat-num" id="stat-high">0</span><span class="stat-label">High</span></div>
+          <div class="stat stat-med"><span class="stat-num" id="stat-med">0</span><span class="stat-label">Medium</span></div>
+          <div class="stat stat-low"><span class="stat-num" id="stat-low">0</span><span class="stat-label">Low</span></div>
+          <button type="button" class="btn btn-ghost btn-sm" id="refresh-history-btn">Refresh</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>Time (UTC)</th>
+              <th>File / Label</th>
+              <th>Sender</th>
+              <th>Score</th>
+              <th>Verdict</th>
+              <th>Indicators</th>
+              <th>Instance</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="history-tbody">
+            <tr><td colspan="8" class="table-empty">No scans recorded yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

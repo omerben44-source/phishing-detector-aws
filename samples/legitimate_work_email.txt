@@ -1,0 +1,16 @@
+From: Dana Cohen <dana.cohen@upwind.io>
+To: Cloud Engineering Team <cloud-eng@upwind.io>
+Subject: Weekly Architecture Sync Notes - Thursday
+
+Hi team,
+
+Thanks everyone for joining today's architecture review. Here is a quick recap of our action items:
+
+1. Finalize the Terraform networking layout across two availability zones.
+2. Review the CloudWatch dashboard widgets before Friday's demo.
+3. Read the updated onboarding guide at https://docs.upwind.io/engineering/observability
+
+Let me know if you have any questions before tomorrow's standup.
+
+Best regards,
+Dana

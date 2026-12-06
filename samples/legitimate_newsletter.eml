@@ -1,0 +1,15 @@
+From: GitHub <noreply@github.com>
+To: developer@example.com
+Subject: Monthly Engineering Digest - Cloud & DevOps Releases
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Hello Developer,
+
+Here are the latest open-source updates from repositories you follow:
+
+- Terraform AWS Provider release notes: https://github.com/hashicorp/terraform-provider-aws/releases
+- FastAPI documentation updates: https://fastapi.tiangolo.com/release-notes/
+
+You are receiving this email because you subscribed to monthly repository digests.
+Manage your notification settings anytime at https://github.com/settings/notifications.
