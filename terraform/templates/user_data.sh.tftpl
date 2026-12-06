@@ -1,0 +1,143 @@
+#!/bin/bash
+set -euo pipefail
+
+LOG_DIR="/var/log/phishing-detector"
+APP_DIR="/opt/phishing-detector"
+ENV_FILE="/etc/phishing-detector.env"
+
+mkdir -p "$LOG_DIR"
+exec > >(tee -a "$LOG_DIR/bootstrap.log") 2>&1
+
+echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] Starting Phishing Detector EC2 bootstrap..."
+
+# 1. Install OS dependencies & CloudWatch Agent
+dnf update -y
+dnf install -y git python3 python3-pip amazon-cloudwatch-agent
+
+# 2. Fetch EC2 instance identity via IMDSv2 (so UI & logs show instance + AZ)
+IMDS_TOKEN=$(curl -sS -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")
+INSTANCE_ID=$(curl -sS -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" "http://169.254.169.254/latest/meta-data/instance-id")
+INSTANCE_AZ=$(curl -sS -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" "http://169.254.169.254/latest/meta-data/placement/availability-zone")
+INSTANCE_LABEL="$${INSTANCE_ID} ($${INSTANCE_AZ})"
+
+# 3. Create dedicated non-root application service user
+if ! id -u phishapp >/dev/null 2>&1; then
+  useradd --system --no-create-home --shell /sbin/nologin phishapp
+fi
+
+# 4. Clone application source from GitHub
+rm -rf "$APP_DIR"
+git clone --branch "${github_branch}" --single-branch "${github_repo_url}" "$APP_DIR"
+
+# 5. Create virtual environment and install pinned Python dependencies
+python3 -m venv "$APP_DIR/.venv"
+"$APP_DIR/.venv/bin/pip" install --upgrade pip
+"$APP_DIR/.venv/bin/pip" install --no-cache-dir -r "$APP_DIR/requirements.txt"
+
+# 6. Write protected runtime environment file (never world-readable)
+cat <<EOF > "$ENV_FILE"
+DATABASE_URL=postgresql+psycopg2://${db_username}:${db_password}@${db_host}:${db_port}/${db_name}
+APP_LOG_FILE=$LOG_DIR/app.log
+LOG_LEVEL=INFO
+INSTANCE_NAME=$INSTANCE_LABEL
+EOF
+
+touch "$LOG_DIR/app.log"
+chown -R phishapp:phishapp "$APP_DIR" "$LOG_DIR"
+chown phishapp:phishapp "$ENV_FILE"
+chmod 600 "$ENV_FILE"
+
+# 7. Configure systemd service for auto-start and self-healing restarts
+cat <<EOF > /etc/systemd/system/phishing-detector.service
+[Unit]
+Description=Email Phishing Detector FastAPI Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=phishapp
+Group=phishapp
+WorkingDirectory=$APP_DIR
+EnvironmentFile=$ENV_FILE
+ExecStart=$APP_DIR/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port ${app_port} --workers 2
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable --now phishing-detector.service
+
+# 8. Configure and start Amazon CloudWatch Agent (Memory, Disk, CPU + App/Bootstrap Logs)
+cat <<'CWEOF' > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+{
+  "agent": {
+    "metrics_collection_interval": 60,
+    "run_as_user": "root"
+  },
+  "metrics": {
+    "namespace": "PhishingDetector/EC2",
+    "append_dimensions": {
+      "InstanceId": "$${aws:InstanceId}"
+    },
+    "metrics_collected": {
+      "mem": {
+        "measurement": [
+          "mem_used_percent"
+        ],
+        "metrics_collection_interval": 60
+      },
+      "disk": {
+        "measurement": [
+          "disk_used_percent"
+        ],
+        "resources": [
+          "/"
+        ],
+        "drop_device": true,
+        "metrics_collection_interval": 60
+      },
+      "cpu": {
+        "measurement": [
+          "cpu_usage_user",
+          "cpu_usage_system",
+          "cpu_usage_idle"
+        ],
+        "totalcpu": true,
+        "metrics_collection_interval": 60
+      }
+    }
+  },
+  "logs": {
+    "logs_collected": {
+      "files": {
+        "collect_list": [
+          {
+            "file_path": "/var/log/phishing-detector/app.log",
+            "log_group_name": "${app_log_group_name}",
+            "log_stream_name": "{instance_id}-app"
+          },
+          {
+            "file_path": "/var/log/phishing-detector/bootstrap.log",
+            "log_group_name": "${bootstrap_log_group_name}",
+            "log_stream_name": "{instance_id}-bootstrap"
+          }
+        ]
+      }
+    }
+  }
+}
+CWEOF
+
+/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+  -a fetch-config \
+  -m ec2 \
+  -s \
+  -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+
+echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] Bootstrap completed successfully on $INSTANCE_LABEL."

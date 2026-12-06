@@ -1,0 +1,26 @@
+# Copy this file to `terraform.tfvars` (which is gitignored) only if you want
+# to override defaults. NEVER commit real passwords or AWS credentials to Git.
+
+aws_region   = "eu-north-1"
+project_name = "phishing-detector"
+environment  = "prod"
+
+# Budget-safe instance types
+instance_type     = "t3.micro"
+db_instance_class = "db.t3.micro"
+
+# Application source repository
+github_repo_url = "https://github.com/omerben44-source/phishing-detector-aws.git"
+github_branch   = "main"
+
+# Set to true only if you want AWS SSM Session Manager access (no SSH port 22 needed)
+enable_ssm = false
+
+# Default mode: Terraform creates RDS automatically with a generated password.
+# To use a pre-created RDS instance during a fast live demo instead:
+#   create_rds            = false
+#   existing_rds_endpoint = "your-rds.xxxx.us-east-1.rds.amazonaws.com"
+#   db_name               = "phishingdb"
+#   db_username           = "phishadmin"
+#   (and set password via environment variable: $env:TF_VAR_db_password = "...")
+create_rds = true
